@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.venv/
+.venv-web/
+.demo-state/
+.git/
+__pycache__/
+**/__pycache__/
+**/.DS_Store
+output/
+research/
+validation/
+tests/
+scraper.py
+discovery_flow.py
+requirements-legacy.txt

@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+output/
+research/
+.env
+.env.*
+
+.venv-web/
+.demo-state/
+.vercel/
+# Keep only the safe environment template.
+!.env.example
+# Raw provider responses and generated research/demo artifacts stay local.
+validation/
+.DS_Store
+*.log
