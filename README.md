@@ -1,5 +1,7 @@
 # Lightning · Product Discovery & Filtering Demo
 
+Trang mới **[Product Research](/research)** tra cứu listing TikTok → quảng cáo Facebook từ dataset offline bằng PostgreSQL. Không gọi API provider cho trang này. Xem [hướng dẫn cấu hình Neon, import, chạy local và deploy](README.research.md).
+
 Web một trang tiếng Việt + FastAPI, dùng engine `api_flow.py`: SandBase Search → loại trùng/pre-filter → SearchAPI Detail → merge/evidence → lọc → JSON/CSV. Bộ lọc dùng chung ở `product_filter.py`; không gọi sitemap/crawler PDP, không tải media.
 
 ## Chạy local

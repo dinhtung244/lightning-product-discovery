@@ -25,8 +25,10 @@ from api_flow import run, save
 from provider_support import keys, redact
 from web_providers import WebProviders
 from web_safety import DemoError,lease
+from research_routes import router as research_router
 
 app=FastAPI(title='Product Discovery & Filtering',docs_url=None,redoc_url=None,openapi_url=None)
+app.include_router(research_router)
 
 MESSAGES={
  'RUN_BUSY':'Một lượt khác đang chạy. Vui lòng chờ kết quả trước khi thử lại.',
@@ -67,6 +69,13 @@ async def authenticate(request,call_next):
             return JSONResponse({'error':'INVALID_ORIGIN'},status_code=403)
     result=await call_next(request)
     result.headers.update({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'none'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"})
+    if request.url.path.rstrip('/') == '/research':
+        result.headers['Content-Security-Policy'] = (
+            "default-src 'self'; script-src 'self'; style-src 'self'; "
+            "img-src 'self' https://*.ibyteimg.com https://*.byteimg.com https://*.tiktokcdn.com https://*.fbcdn.net https://*.fbsbx.com; "
+            "media-src https://*.fbcdn.net https://*.fbsbx.com; connect-src 'self'; "
+            "frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+        )
     return result
 
 class SearchInput(BaseModel):

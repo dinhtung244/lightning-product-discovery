@@ -14,3 +14,14 @@ research/
 validation/
 .DS_Store
 *.log
+# Offline research datasets/generated artifacts only; keep Python/source scripts.
+/scan_tiktok/**/*.json
+/scan_tiktok/**/*.jsonl
+/scan_tiktok/**/*.csv
+/scan_tiktok/**/*.xml
+/scan_tiktok/**/*.html
+/scan_tiktok/**/*.png
+/scan_tiktok/**/*.jpg
+/scan_tiktok/**/*.webp
+/scan_tiktok/**/*.mp4
+/scan_tiktok/**/*.parquet
