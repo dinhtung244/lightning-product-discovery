@@ -49,9 +49,10 @@ def apply(c,data):
  products,ads,clusters,labels,matches,counts,digest=data
  c.execute("SELECT pg_advisory_xact_lock(hashtext('lightning-research-import'))")
  c.execute((ROOT/'sql/research_v11.sql').read_text())
+ c.execute((ROOT/'sql/research_scope.sql').read_text())
  upsert(c,'categories',['category_id','name'],['category_id'],[('nha_bep','Đồ dùng nhà bếp'),('nha_cua','Đồ dùng nhà cửa'),('tui_treo','Túi treo lưu trữ'),('tui','Túi thời trang · lịch sử')])
- cols=['product_id','title','search_title','image_url','price_vnd','currency','sold_count','rating','review_count','shop_name','seller_id','product_url','brand']
- rows=[(r['product_id'],r['title'],search_text(r['title']),r.get('image_url'),number(r.get('price_vnd'),float),r.get('currency'),number(r.get('sold_count'),int),number(r.get('rating'),float),number(r.get('review_count'),int),r.get('shop_name'),str(r['seller_id']) if r.get('seller_id') else None,r.get('product_url'),r.get('brand')) for r in products]
+ cols=['product_id','title','search_title','image_url','price_vnd','currency','sold_count','rating','review_count','shop_name','seller_id','product_url','brand','source_groups']
+ rows=[(r['product_id'],r['title'],search_text(r['title']),r.get('image_url'),number(r.get('price_vnd'),float),r.get('currency'),number(r.get('sold_count'),int),number(r.get('rating'),float),number(r.get('review_count'),int),r.get('shop_name'),str(r['seller_id']) if r.get('seller_id') else None,r.get('product_url'),r.get('brand'),sorted({x['group'] for x in r.get('sources',[])})) for r in products]
  with c.cursor() as cur:
   cur.executemany('INSERT INTO research.tiktok_products AS old ('+','.join(cols)+') VALUES ('+','.join(['%s']*len(cols))+') ON CONFLICT(product_id) DO UPDATE SET '+','.join(f'{k}=COALESCE(EXCLUDED.{k},old.{k})' for k in cols[1:]),rows)
  upsert(c,'product_clusters',['cluster_id','category_id','keyword','dataset_version'],['cluster_id'],[(cluster_id(r['group'],r['keyword']),r['group'],r['keyword'],'V11') for r in clusters])

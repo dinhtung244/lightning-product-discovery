@@ -69,7 +69,7 @@ def product_list(category: Category, q: Annotated[str, Query(max_length=150)] = 
     if min_price is not None and max_price is not None and min_price > max_price:
         raise HTTPException(422, detail='Giá tối thiểu phải nhỏ hơn hoặc bằng giá tối đa.')
     if min_sold is not None and max_sold is not None and min_sold > max_sold: raise HTTPException(422, detail='Khoảng lượt bán không hợp lệ.')
-    if classification_status not in ('','candidate_assigned','category_only_candidate','unknown','outside_scope_suspect'): raise HTTPException(422, detail='Trạng thái phân loại không hợp lệ.')
+    if classification_status not in ('','candidate_assigned','category_only_candidate'): raise HTTPException(422, detail='Trạng thái phân loại không hợp lệ.')
     return query(db.products, category.value, q, min_price, max_price, sort.value, page, page_size, keyword, shop, min_sold, max_sold, has_ads, classification_status)
 
 

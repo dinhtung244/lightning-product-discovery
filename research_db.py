@@ -44,15 +44,17 @@ def pagination(rows, total, page, page_size):
 
 def categories():
     with reader() as conn:
-        return conn.execute('''SELECT c.category_id, c.name, count(pc.product_id)::int AS product_count
-            FROM research.categories c LEFT JOIN research.tiktok_product_categories pc USING (category_id)
-            GROUP BY c.category_id, c.name ORDER BY c.category_id''').fetchall()
+        return conn.execute("""SELECT c.category_id,c.name,count(l.product_id)::int AS product_count
+            FROM research.categories c LEFT JOIN research.effective_classifications l
+            ON l.category_id=c.category_id AND l.classification_status IN ('candidate_assigned','category_only_candidate')
+            WHERE c.category_id IN ('nha_bep','nha_cua','tui_treo')
+            GROUP BY c.category_id,c.name ORDER BY c.category_id""").fetchall()
 
 
 def products(category, q='', min_price=None, max_price=None, sort='sold_desc', page=1, page_size=20, keyword='', shop='', min_sold=None, max_sold=None, has_ads=None, classification_status=''):
     order = {'sold_desc': 'p.sold_count DESC NULLS LAST', 'price_asc': 'p.price_vnd ASC NULLS LAST',
              'price_desc': 'p.price_vnd DESC NULLS LAST'}[sort]
-    conditions = ['pc.category_id = %s']
+    conditions = ['pc.category_id = %s', "pc.classification_status IN ('candidate_assigned','category_only_candidate')"]
     params = [category]
     if q.strip():
         pattern = search_text(q).replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
@@ -69,22 +71,22 @@ def products(category, q='', min_price=None, max_price=None, sort='sold_desc', p
     if keyword:
         conditions.append('p.product_id IN (SELECT em.product_id FROM research.effective_members em JOIN research.product_clusters cl USING(cluster_id) WHERE cl.keyword ILIKE %s)');params.append('%'+keyword+'%')
     if classification_status:
-        conditions.append('EXISTS(SELECT 1 FROM research.classifications l WHERE l.product_id=p.product_id AND l.classification_status=%s)');params.append(classification_status)
+        conditions.append('EXISTS(SELECT 1 FROM research.effective_classifications l WHERE l.product_id=p.product_id AND l.classification_status=%s)');params.append(classification_status)
     if has_ads is not None:
         conditions.append('p.product_id '+('IN' if has_ads else 'NOT IN')+' (SELECT em.product_id FROM research.effective_members em JOIN (SELECT DISTINCT cluster_id FROM research.effective_matches) m USING(cluster_id))')
     where = ' AND '.join(conditions)
     with reader() as conn:
         total = conn.execute(f'''SELECT count(*) AS n FROM research.tiktok_products p
-            JOIN research.tiktok_product_categories pc USING (product_id) WHERE {where}''', params).fetchone()['n']
+            JOIN research.effective_classifications pc USING (product_id) WHERE {where}''', params).fetchone()['n']
         rows = conn.execute(f'''SELECT p.product_id,p.title,p.image_url,p.price_vnd::float8,p.currency,
-            p.sold_count,p.rating,p.review_count,p.shop_name,p.product_url,p.brand,
-            (SELECT jsonb_build_object('status',l.classification_status,'verified',l.verified,'family',l.family,'evidence',l.evidence) FROM research.classifications l WHERE l.product_id=p.product_id) AS classification,
+            p.sold_count,p.rating,p.review_count,p.shop_name,p.product_url,p.brand,p.source_groups,pc.category_id AS classified_group,
+            (SELECT jsonb_build_object('status',l.classification_status,'verified',l.verified,'family',l.family,'evidence',l.evidence,'classified_group',l.category_id,'review_reason',l.review_reason) FROM research.effective_classifications l WHERE l.product_id=p.product_id) AS classification,
             (SELECT count(*)::int FROM research.effective_members cm
                 WHERE cm.product_id=p.product_id) AS cluster_count,
             (SELECT count(DISTINCT m.ad_id)::int FROM research.effective_members cm
                 JOIN research.effective_matches m USING (cluster_id)
                 WHERE cm.product_id=p.product_id) AS candidate_ad_count
-            FROM research.tiktok_products p JOIN research.tiktok_product_categories pc USING (product_id)
+            FROM research.tiktok_products p JOIN research.effective_classifications pc USING (product_id)
             WHERE {where} ORDER BY {order},p.product_id LIMIT %s OFFSET %s''',
             params + [page_size, (page - 1) * page_size]).fetchall()
     return pagination(rows, total, page, page_size)

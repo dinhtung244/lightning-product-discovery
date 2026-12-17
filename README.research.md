@@ -117,3 +117,13 @@ Nguồn V11 có 93.539 listing, 41.364 ads, 690 cluster hoạt động + 55 clus
 Trang Research có bộ lọc tên, keyword cụm, category, shop, khoảng giá/lượt bán, trạng thái nhãn và có/chưa có ads ứng viên. `tui` chỉ là mục lịch sử. Không tự chạy crawler hay API provider khi import hoặc tra cứu. Legacy importer bị chặn trên DB đã có checkpoint versioned để tránh ghi đè view V11.
 
 Thay đổi local cần được deploy cùng source/schema mới để giao diện public có các bộ lọc mới. Không dùng `RESEARCH_TEST_DATABASE_URL` trỏ vào DB thật; tests legacy phụ thuộc snapshot cũ có thể skip khi bộ dữ liệu local đã được thay bằng checkpoint mới.
+
+## Sửa phạm vi hiển thị ngành hàng
+
+Danh sách và số đếm mặc định dùng `effective_classifications.category_id` (classified_group), chỉ nhận `candidate_assigned`/`category_only_candidate`. `tui` không nằm trong selector mặc định. Unknown và outside-scope vẫn giữ nguyên trong DB, nhưng không xuất hiện trong danh sách ngành. Không dùng bảng membership nguồn để suy ra ngành phân loại.
+
+`source_groups` lưu riêng các nhóm trong `sources` của raw crawler; bảng membership cũ có cả nguồn và nhãn bổ sung nên không được coi là nguồn crawler thuần. API trả `source_groups`, `classified_group` và nhãn/reason review riêng.
+
+`fix_research_scope.py` chạy dry-run mặc định, `--apply` bổ sung provenance và review có bằng chứng từ `config.research-reviews.json`. Bảng review lưu nguyên nhãn V11 ban đầu; không sửa raw hoặc bảng nhãn gốc. Nhãn verified luôn ưu tiên, review không tự thành xác minh độc lập. `import_v11.py` tái sử dụng view này khi import lại.
+
+Regression chỉ đọc: `.venv-web/bin/python tests/check_scope_readonly.py`. Đã rà soát top 30 mỗi ngành: có listing đa công dụng (ví dụ găng tay thực phẩm/spa) vẫn giữ nhãn ứng viên khi có công dụng phù hợp; không khẳng định đã xác minh toàn bộ taxonomy.

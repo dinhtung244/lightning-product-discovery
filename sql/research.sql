@@ -78,3 +78,6 @@ CREATE TABLE IF NOT EXISTS research.classifications (
  cluster_id text REFERENCES research.product_clusters, family text,
  verified boolean NOT NULL DEFAULT false, evidence jsonb NOT NULL, dataset_version text NOT NULL
 );
+ALTER TABLE research.tiktok_products ADD COLUMN IF NOT EXISTS source_groups text[];
+CREATE OR REPLACE VIEW research.effective_classifications AS
+ SELECT l.*,NULL::text AS review_reason FROM research.classifications l;
