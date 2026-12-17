@@ -68,3 +68,13 @@ CREATE INDEX IF NOT EXISTS research_products_price ON research.tiktok_products (
 CREATE INDEX IF NOT EXISTS research_product_memberships ON research.product_cluster_members (product_id, cluster_id);
 CREATE INDEX IF NOT EXISTS research_matches_order ON research.product_ad_matches (cluster_id, semantic_score DESC NULLS LAST, fuzzy_score DESC NULLS LAST, ad_id);
 CREATE INDEX IF NOT EXISTS research_ads_page ON research.facebook_ads (page_id);
+-- Stable read interfaces; V11 migration replaces them without deleting legacy rows.
+CREATE OR REPLACE VIEW research.effective_members AS SELECT cluster_id,product_id FROM research.product_cluster_members;
+CREATE OR REPLACE VIEW research.effective_matches AS SELECT cluster_id,ad_id,semantic_score,fuzzy_score,evidence,'legacy'::text AS retrieval_method,semantic_score AS retrieval_score FROM research.product_ad_matches;
+
+CREATE TABLE IF NOT EXISTS research.classifications (
+ product_id text PRIMARY KEY REFERENCES research.tiktok_products,
+ classification_status text NOT NULL, category_id text REFERENCES research.categories,
+ cluster_id text REFERENCES research.product_clusters, family text,
+ verified boolean NOT NULL DEFAULT false, evidence jsonb NOT NULL, dataset_version text NOT NULL
+);

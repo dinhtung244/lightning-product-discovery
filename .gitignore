@@ -25,3 +25,6 @@ validation/
 /scan_tiktok/**/*.webp
 /scan_tiktok/**/*.mp4
 /scan_tiktok/**/*.parquet
+# This is source configuration for the local category crawler, not an output dataset.
+!/scan_tiktok/category_keywords_generated.json
+/scan_tiktok/**/*.zip

@@ -6,7 +6,7 @@ import unicodedata
 import psycopg
 from psycopg.rows import dict_row
 
-CATEGORIES = {'nha_bep': 'Nhà bếp', 'tui': 'Túi', 'nha_cua': 'Nhà cửa'}
+CATEGORIES = {'nha_bep': 'Nhà bếp', 'tui': 'Túi', 'nha_cua': 'Nhà cửa', 'tui_treo': 'Túi treo lưu trữ'}
 
 
 def search_text(value):
@@ -49,7 +49,7 @@ def categories():
             GROUP BY c.category_id, c.name ORDER BY c.category_id''').fetchall()
 
 
-def products(category, q='', min_price=None, max_price=None, sort='sold_desc', page=1, page_size=20):
+def products(category, q='', min_price=None, max_price=None, sort='sold_desc', page=1, page_size=20, keyword='', shop='', min_sold=None, max_sold=None, has_ads=None, classification_status=''):
     order = {'sold_desc': 'p.sold_count DESC NULLS LAST', 'price_asc': 'p.price_vnd ASC NULLS LAST',
              'price_desc': 'p.price_vnd DESC NULLS LAST'}[sort]
     conditions = ['pc.category_id = %s']
@@ -62,16 +62,27 @@ def products(category, q='', min_price=None, max_price=None, sort='sold_desc', p
         conditions.append('p.price_vnd >= %s'); params.append(min_price)
     if max_price is not None:
         conditions.append('p.price_vnd <= %s'); params.append(max_price)
+    if shop:
+        conditions.append('p.shop_name ILIKE %s'); params.append('%'+shop+'%')
+    for bound,op in [(min_sold,'>='),(max_sold,'<=')]:
+        if bound is not None: conditions.append('p.sold_count '+op+' %s'); params.append(bound)
+    if keyword:
+        conditions.append('p.product_id IN (SELECT em.product_id FROM research.effective_members em JOIN research.product_clusters cl USING(cluster_id) WHERE cl.keyword ILIKE %s)');params.append('%'+keyword+'%')
+    if classification_status:
+        conditions.append('EXISTS(SELECT 1 FROM research.classifications l WHERE l.product_id=p.product_id AND l.classification_status=%s)');params.append(classification_status)
+    if has_ads is not None:
+        conditions.append('p.product_id '+('IN' if has_ads else 'NOT IN')+' (SELECT em.product_id FROM research.effective_members em JOIN (SELECT DISTINCT cluster_id FROM research.effective_matches) m USING(cluster_id))')
     where = ' AND '.join(conditions)
     with reader() as conn:
         total = conn.execute(f'''SELECT count(*) AS n FROM research.tiktok_products p
             JOIN research.tiktok_product_categories pc USING (product_id) WHERE {where}''', params).fetchone()['n']
         rows = conn.execute(f'''SELECT p.product_id,p.title,p.image_url,p.price_vnd::float8,p.currency,
             p.sold_count,p.rating,p.review_count,p.shop_name,p.product_url,p.brand,
-            (SELECT count(*)::int FROM research.product_cluster_members cm
+            (SELECT jsonb_build_object('status',l.classification_status,'verified',l.verified,'family',l.family,'evidence',l.evidence) FROM research.classifications l WHERE l.product_id=p.product_id) AS classification,
+            (SELECT count(*)::int FROM research.effective_members cm
                 WHERE cm.product_id=p.product_id) AS cluster_count,
-            (SELECT count(DISTINCT m.ad_id)::int FROM research.product_cluster_members cm
-                JOIN research.product_ad_matches m USING (cluster_id)
+            (SELECT count(DISTINCT m.ad_id)::int FROM research.effective_members cm
+                JOIN research.effective_matches m USING (cluster_id)
                 WHERE cm.product_id=p.product_id) AS candidate_ad_count
             FROM research.tiktok_products p JOIN research.tiktok_product_categories pc USING (product_id)
             WHERE {where} ORDER BY {order},p.product_id LIMIT %s OFFSET %s''',
@@ -86,22 +97,22 @@ def ads(product_id, page=1, page_size=10):
         if not product:
             return None
         clusters = conn.execute('''SELECT c.cluster_id,c.keyword,c.category_id FROM research.product_clusters c
-            JOIN research.product_cluster_members cm USING (cluster_id) WHERE cm.product_id=%s
+            JOIN research.effective_members cm USING (cluster_id) WHERE cm.product_id=%s
             ORDER BY c.cluster_id''', [product_id]).fetchall()
-        total = conn.execute('''SELECT count(DISTINCT m.ad_id) AS n FROM research.product_ad_matches m
-            JOIN research.product_cluster_members cm USING (cluster_id) WHERE cm.product_id=%s''',
+        total = conn.execute('''SELECT count(DISTINCT m.ad_id) AS n FROM research.effective_matches m
+            JOIN research.effective_members cm USING (cluster_id) WHERE cm.product_id=%s''',
             [product_id]).fetchone()['n']
         # A future product can have multiple clusters. Choose the strongest evidence for each ad first.
         rows = conn.execute('''WITH candidates AS (
-            SELECT DISTINCT ON (m.ad_id) m.ad_id,m.semantic_score,m.fuzzy_score,m.evidence
-            FROM research.product_ad_matches m JOIN research.product_cluster_members cm USING (cluster_id)
+            SELECT DISTINCT ON (m.ad_id) m.ad_id,m.semantic_score,m.fuzzy_score,m.evidence,m.retrieval_method,m.retrieval_score
+            FROM research.effective_matches m JOIN research.effective_members cm USING (cluster_id)
             WHERE cm.product_id=%s
-            ORDER BY m.ad_id,m.semantic_score DESC NULLS LAST,m.fuzzy_score DESC NULLS LAST,m.cluster_id
+            ORDER BY m.ad_id,m.retrieval_method,m.retrieval_score DESC NULLS LAST,m.cluster_id
         ) SELECT a.ad_id,a.page_id,a.page_info,a.active,a.start_date,a.end_date,a.format,
             a.source_url,a.link_url,a.text,a.title,a.link_description,a.media,a.creatives,a.landing_links,
-            c.semantic_score,c.fuzzy_score,c.evidence
+            c.semantic_score,c.fuzzy_score,c.evidence,c.retrieval_method,c.retrieval_score
             FROM candidates c JOIN research.facebook_ads a USING (ad_id)
-            ORDER BY c.semantic_score DESC NULLS LAST,c.fuzzy_score DESC NULLS LAST,c.ad_id
+            ORDER BY c.retrieval_method,c.retrieval_score DESC NULLS LAST,c.fuzzy_score DESC NULLS LAST,c.ad_id
             LIMIT %s OFFSET %s''', [product_id, page_size, (page - 1) * page_size]).fetchall()
     return pagination(rows, total, page, page_size) | {'product': product, 'clusters': clusters,
         'matching_verified': False, 'matching_level': 'product_type'}

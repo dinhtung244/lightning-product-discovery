@@ -17,6 +17,7 @@ class Category(str, Enum):
     kitchen = 'nha_bep'
     bags = 'tui'
     home = 'nha_cua'
+    storage = 'tui_treo'
 
 
 class Sort(str, Enum):
@@ -61,10 +62,15 @@ def product_list(category: Category, q: Annotated[str, Query(max_length=150)] = 
                  min_price: Annotated[float | None, Query(ge=0, le=1e12, allow_inf_nan=False)] = None,
                  max_price: Annotated[float | None, Query(ge=0, le=1e12, allow_inf_nan=False)] = None,
                  sort: Sort = Sort.sold, page: Annotated[int, Query(ge=1, le=100000)] = 1,
-                 page_size: Annotated[int, Query(ge=1, le=50)] = 20):
+                 page_size: Annotated[int, Query(ge=1, le=50)] = 20,
+                 keyword: Annotated[str, Query(max_length=150)] = '', shop: Annotated[str, Query(max_length=150)] = '',
+                 min_sold: Annotated[int | None, Query(ge=0)] = None, max_sold: Annotated[int | None, Query(ge=0)] = None,
+                 has_ads: bool | None = None, classification_status: str = ''):
     if min_price is not None and max_price is not None and min_price > max_price:
         raise HTTPException(422, detail='Giá tối thiểu phải nhỏ hơn hoặc bằng giá tối đa.')
-    return query(db.products, category.value, q, min_price, max_price, sort.value, page, page_size)
+    if min_sold is not None and max_sold is not None and min_sold > max_sold: raise HTTPException(422, detail='Khoảng lượt bán không hợp lệ.')
+    if classification_status not in ('','candidate_assigned','category_only_candidate','unknown','outside_scope_suspect'): raise HTTPException(422, detail='Trạng thái phân loại không hợp lệ.')
+    return query(db.products, category.value, q, min_price, max_price, sort.value, page, page_size, keyword, shop, min_sold, max_sold, has_ads, classification_status)
 
 
 @router.get('/api/research/products/{product_id}/ads')

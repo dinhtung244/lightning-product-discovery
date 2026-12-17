@@ -94,3 +94,26 @@ Runner tạo database tạm, import dataset thật, chạy suite rồi dừng/x�
 5. Xác nhận trang `/` vẫn mở, kiểm tra regression local trước khi dùng lượt Search/Detail thật. Chỉ deploy lên gói hosting phù hợp mục đích sử dụng, không tự mua/nâng gói.
 
 Chưa có `DATABASE_URL` của Neon thì chỉ xác nhận được PostgreSQL local; không coi đó là đã import hoặc kiểm thử deployment thực tế.
+
+## Checkpoint V11 (17/12/2026)
+
+`import_v11.py` đọc ZIP `scan_tiktok/research_final_v11.zip` và raw/checkpoint đã lưu bên cạnh; không chạy các script/README bên trong archive. V11 không chứa raw: cần `tiktok_products/all_products.json`, `facebook_checkpoint_v7.zip` và `matching_v8_results/results/candidate_matches.jsonl`.
+
+```sh
+# Chỉ đọc nguồn và checkpoint DB, xuất validation/research/v11-dry-run.json:
+.venv-web/bin/python import_v11.py
+# Sau khi đối chiếu dry-run, import transaction:
+.venv-web/bin/python import_v11.py --apply
+# Kiểm tra toàn bộ dataset trên PostgreSQL tạm, gồm import hai lần/giữ nhãn verified:
+.venv-web/bin/python tests/check_v11_local.py
+```
+
+DB POC trước import có 1.706 listing, 16.386 ads, 341 cluster và 24.307 liên kết legacy; chưa có checkpoint phân loại V6/V9/V10. Vì vậy dùng full V11, không chồng các file delta.
+
+Nguồn V11 có 93.539 listing, 41.364 ads, 690 cluster hoạt động + 55 cluster lịch sử `tui`; 67.235 nhãn chi tiết ứng viên, 9.542 chỉ category, 15.582 unknown và 1.180 nghi ngoài phạm vi. Các nhãn đều chưa duyệt độc lập. `research.classifications.verified=true` bảo vệ nhãn khi import lại. Raw, nhãn gốc và bằng chứng được giữ; không xóa membership/link legacy. View `effective_members` chọn phân loại hiện hành để link cũ không làm sai cụm hiển thị.
+
+125.635 cặp V8 và 887 cặp phrase/context V11 được lưu ở `versioned_matches` theo khóa cluster/ad/method, cùng toàn bộ bằng chứng và page ID. Fanpage liên quan có thể suy ra từ ad/page trong từng cặp; không tạo dịch vụ hoặc matching mới. `effective_matches` giữ score/method tách biệt; không xếp các phương pháp theo một thang điểm chung và không coi score là xác suất trùng SKU. Liên kết legacy vẫn lưu ở bảng cũ; với cluster được V11 bao phủ, UI dùng bộ matching V11/V8 bàn giao thay cho kết quả POC.
+
+Trang Research có bộ lọc tên, keyword cụm, category, shop, khoảng giá/lượt bán, trạng thái nhãn và có/chưa có ads ứng viên. `tui` chỉ là mục lịch sử. Không tự chạy crawler hay API provider khi import hoặc tra cứu. Legacy importer bị chặn trên DB đã có checkpoint versioned để tránh ghi đè view V11.
+
+Thay đổi local cần được deploy cùng source/schema mới để giao diện public có các bộ lọc mới. Không dùng `RESEARCH_TEST_DATABASE_URL` trỏ vào DB thật; tests legacy phụ thuộc snapshot cũ có thể skip khi bộ dữ liệu local đã được thay bằng checkpoint mới.

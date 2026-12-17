@@ -55,7 +55,7 @@
   function clearSelection() {
     adController?.abort(); state.adRequest++; state.selected = null;
     $('r-ads-title').textContent = 'Chọn một sản phẩm để xem';
-    $('r-ad-status').textContent = 'Quảng cáo được xếp theo semantic score giảm dần; điểm bằng nhau xét fuzzy score.';
+    $('r-ad-status').textContent = 'Ứng viên được xếp trong từng phương pháp; điểm V8 và V11 không so sánh trực tiếp.';
     $('r-ads').replaceChildren(node('div', 'empty', 'Chọn một listing để xem quảng cáo ứng viên.'));
     $('r-ads-pager').replaceChildren();
     $('r-ads').setAttribute('aria-busy', 'false');
@@ -67,7 +67,7 @@
     $('r-products').replaceChildren(); $('r-products-pager').replaceChildren();
     $('r-products').setAttribute('aria-busy', 'true'); $('r-product-status').textContent = 'Đang tải listing…';
     const params = new URLSearchParams(new FormData($('r-filters')));
-    for (const key of ['min_price', 'max_price']) if (!params.get(key)) params.delete(key);
+    for (const key of ['min_price', 'max_price', 'min_sold', 'max_sold', 'has_ads']) if (!params.get(key)) params.delete(key);
     params.set('page', String(page)); params.set('page_size', '20');
     try {
       const data = await get('/api/research/products?' + params, productController.signal);
@@ -81,6 +81,7 @@
         info.append(node('span', 'r-price', product.price_vnd == null ? 'Chưa có giá' : `${fmt(product.price_vnd)} ${product.currency || ''}`));
         info.append(node('span', 'r-meta', `Đã bán: ${fmt(product.sold_count)} · Rating: ${product.rating ?? '—'}`));
         info.append(node('span', 'r-meta', `Shop: ${product.shop_name || 'Chưa có dữ liệu'}`));
+        if (product.classification) info.append(node('span','r-meta',`${product.classification.status} · ${product.classification.verified ? 'Đã duyệt' : 'Nhãn ứng viên'}`));
         info.append(node('span', 'r-candidates', `${fmt(product.candidate_ad_count)} quảng cáo ứng viên${product.cluster_count ? '' : ' · Chưa có cluster'}`));
         choose.append(image(product.image_url, ''), info);
         choose.addEventListener('click', () => {
@@ -117,7 +118,7 @@
     const head = node('div', 'r-ad-head'); const identity = node('div');
     identity.append(node('h3', 'r-page-name', ad.page_info?.name || 'Chưa có tên fanpage'));
     identity.append(node('span', 'r-meta', `Bắt đầu: ${date(ad.start_date)} · ${ad.active === true ? 'Đang hoạt động tại lần thu thập' : ad.active === false ? 'Không hoạt động tại lần thu thập' : 'Chưa có trạng thái'}`));
-    head.append(identity, node('span', 'r-score', ad.semantic_score == null ? 'Chưa có semantic score' : `Semantic ${ad.semantic_score.toFixed(3)}`));
+    head.append(identity, node('span', 'r-score', ad.retrieval_score == null && ad.semantic_score == null ? 'Chưa có điểm' : `${ad.retrieval_method || 'legacy'} · ${ad.retrieval_score ?? ad.semantic_score}`));
     const body = node('div', 'r-ad-body'); const evidence = ad.evidence || {};
     const matched = evidence.matched_creative;
     if (evidence.semantic_evidence_text || matched) {
@@ -159,7 +160,7 @@
     try {
       const data = await get(`/api/research/products/${encodeURIComponent(product.product_id)}/ads?page=${page}&page_size=10`, adController.signal);
       if (request !== state.adRequest) return;
-      $('r-ad-status').textContent = `${fmt(data.total)} quảng cáo ứng viên · Semantic score giảm dần · Chưa xác minh cùng thương hiệu/model/SKU`;
+      $('r-ad-status').textContent = `${fmt(data.total)} quảng cáo ứng viên · Xếp riêng theo phương pháp V8/V11 · Chưa xác minh cùng thương hiệu/model/SKU`;
       if (!data.items.length) $('r-ads').append(node('div', 'empty', data.clusters.length ? 'Cluster của listing này chưa có quảng cáo ứng viên trong dữ liệu đã thu thập.' : 'Listing này chưa thuộc cluster. Chưa có quảng cáo ứng viên để hiển thị.'));
       for (const ad of data.items) $('r-ads').append(renderAd(ad));
       pager($('r-ads-pager'), data, loadAds);

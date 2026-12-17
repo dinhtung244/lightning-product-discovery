@@ -26,3 +26,4 @@ scan_tiktok/**/*.jpg
 scan_tiktok/**/*.webp
 scan_tiktok/**/*.mp4
 scan_tiktok/**/*.parquet
+scan_tiktok/**/*.zip

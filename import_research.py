@@ -112,6 +112,8 @@ def upsert(conn, table, columns, keys, rows):
 
 def import_data(data):
     with connection() as conn:
+        if conn.execute("SELECT to_regclass('research.import_checkpoints') IS NOT NULL AS present").fetchone()['present']:
+            raise ValueError('Use import_v11.py for the versioned database; legacy importer cannot downgrade it.')
         conn.execute("SELECT pg_advisory_xact_lock(hashtext('lightning-research-import'))")
         conn.execute((ROOT / 'sql/research.sql').read_text())
         upsert(conn, 'categories', ['category_id', 'name'], ['category_id'], list(CATEGORIES.items()))

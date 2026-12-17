@@ -16,10 +16,14 @@
     <section class="panel r-list-panel" aria-labelledby="r-list-title">
       <div class="panel-title"><span class="step">01</span><div><h2 id="r-list-title">Chọn listing TikTok</h2><p>Tra cứu trong ba nhóm ngành hàng.</p></div></div>
       <form id="r-filters">
-        <label>Ngành hàng<select id="r-category" name="category" required><option value="nha_bep">Nhà bếp</option><option value="tui">Túi</option><option value="nha_cua">Nhà cửa</option></select></label>
+        <label>Ngành hàng<select id="r-category" name="category" required><option value="nha_bep">Nhà bếp</option><option value="tui_treo">Túi treo lưu trữ</option><option value="tui">Túi · lịch sử</option><option value="nha_cua">Nhà cửa</option></select></label>
         <label>Tên sản phẩm<input id="r-query" name="q" type="search" maxlength="150" placeholder="Tìm có dấu hoặc không dấu"></label>
         <div class="field-row"><label>Giá từ (₫)<input id="r-min" name="min_price" type="number" min="0" max="1000000000000" placeholder="Không giới hạn"></label><label>Giá đến (₫)<input id="r-max" name="max_price" type="number" min="0" max="1000000000000" placeholder="Không giới hạn"></label></div>
-        <label>Sắp xếp<select id="r-sort" name="sort"><option value="sold_desc">Lượt bán: cao → thấp</option><option value="price_asc">Giá: thấp → cao</option><option value="price_desc">Giá: cao → thấp</option></select></label>
+        <label>Keyword cụm<input name="keyword" maxlength="150"></label><label>Shop<input name="shop" maxlength="150"></label>
+<div class="field-row"><label>Lượt bán từ<input name="min_sold" type="number" min="0"></label><label>Lượt bán đến<input name="max_sold" type="number" min="0"></label></div>
+<label>Phân loại<select name="classification_status"><option value="">Tất cả</option><option value="candidate_assigned">Nhãn chi tiết · ứng viên</option><option value="category_only_candidate">Chỉ category</option><option value="unknown">Chưa phân loại</option><option value="outside_scope_suspect">Nghi ngoài phạm vi</option></select></label>
+<label>Quảng cáo liên quan<select name="has_ads"><option value="">Tất cả</option><option value="true">Có ứng viên</option><option value="false">Chưa có ứng viên</option></select></label>
+<label>Sắp xếp<select id="r-sort" name="sort"><option value="sold_desc">Lượt bán: cao → thấp</option><option value="price_asc">Giá: thấp → cao</option><option value="price_desc">Giá: cao → thấp</option></select></label>
         <button class="primary" type="submit">Xem sản phẩm <span>↗</span></button>
       </form>
       <p id="r-product-status" class="r-status" role="status" aria-live="polite">Đang kết nối dữ liệu…</p>
@@ -28,7 +32,7 @@
     </section>
     <section class="r-ad-panel" aria-labelledby="r-ads-title">
       <div class="result-heading"><div><p class="eyebrow">02 · QUẢNG CÁO ỨNG VIÊN</p><h2 id="r-ads-title">Chọn một sản phẩm để xem</h2></div></div>
-      <p id="r-ad-status" class="status" role="status" aria-live="polite">Quảng cáo được xếp theo semantic score giảm dần; điểm bằng nhau xét fuzzy score.</p>
+      <p id="r-ad-status" class="status" role="status" aria-live="polite">Ứng viên được xếp trong từng phương pháp; điểm V8 và V11 không so sánh trực tiếp.</p>
       <div id="r-ads" class="r-ads"><div class="empty"><div class="empty-icon">↗</div><h3>Bắt đầu từ một listing</h3><p>Danh sách giữ cả sản phẩm chưa có cluster hoặc chưa có quảng cáo ứng viên.</p></div></div>
       <nav id="r-ads-pager" class="r-pager" aria-label="Trang quảng cáo"></nav>
     </section>
